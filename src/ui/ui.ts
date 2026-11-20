@@ -17,6 +17,7 @@ import { hexDist } from '../sim/hex';
 import type { GameState, GoodId, ImprovementId, Tile, Town, Unit, UnitKind } from '../sim/types';
 
 export type Selected = { q: number; r: number; unitId?: number } | null;
+export type TownTab = 'overview' | 'trade' | 'build' | 'train';
 
 const OWNER_HEX: Record<Owner, string> = {
   england: '#b5432c', france: '#3b5ba5', spain: '#c9a227', netherlands: '#c97b2c',
@@ -66,16 +67,34 @@ const TEMPLATE = `
   </div>
   <div class="hud-right">
     <span id="causes-wrap" class="causes-wrap hidden">
-      <button id="btn-causes" class="btn btn-danger">⚑ <span id="causes-badge"></span></button>
-      <div id="causes-menu" class="causes-menu hidden"></div>
+      <button id="btn-causes" class="btn btn-danger" aria-haspopup="true" title="The three causes of this colony">⚑ <span id="causes-badge"></span></button>
+      <div id="causes-menu" class="causes-menu hidden" role="menu"></div>
     </span>
-    <button id="btn-save" class="btn btn-ghost">Save</button>
-    <button id="btn-load" class="btn btn-ghost hidden">Load</button>
-    <button id="btn-research" class="btn btn-ghost">Research</button>
-    <button id="btn-settings" class="btn btn-ghost" aria-label="Settings">⚙</button>
-    <button id="btn-diplo" class="btn btn-ghost">Diplomacy</button>
-    <button id="btn-newgame" class="btn btn-ghost">New Game</button>
-    <button id="btn-endturn" class="btn btn-primary">End Turn</button>
+    <button id="btn-research" class="btn btn-ghost" title="Learning and Founders — key: R">Research</button>
+    <button id="btn-diplo" class="btn btn-ghost" title="The nations of the land and the rival crowns — key: D">Diplomacy</button>
+    <span class="hud-sep" aria-hidden="true"></span>
+    <span id="sys-wrap" class="causes-wrap">
+      <button id="btn-menu" class="btn btn-ghost" aria-haspopup="true" aria-label="Colony menu" title="Colony menu — key: M">☰</button>
+      <div id="sys-menu" class="sys-menu hidden" role="menu">
+        <button id="btn-save" class="sys-item" role="menuitem" title="Save this colony to this browser">💾 Save colony <kbd>S</kbd></button>
+        <button id="btn-load" class="sys-item hidden" role="menuitem" title="Return to the last save">⟳ Load colony <kbd>L</kbd></button>
+        <div class="sys-sep"></div>
+        <button id="btn-help" class="sys-item" role="menuitem" title="Controls, the turn, and the road to victory">🧭 How to play <kbd>H</kbd></button>
+        <button id="btn-settings" class="sys-item" role="menuitem" title="Fog, sound, and colony codes">⚙ Settings</button>
+        <div class="sys-sep"></div>
+        <div id="newgame-row" class="sys-item-wrap">
+          <button id="btn-newgame" class="sys-item sys-danger" role="menuitem" title="Abandon this colony and choose a crown again">⚑ New game</button>
+          <div id="newgame-confirm" class="sys-confirm hidden">
+            <span class="ctx-dim">Abandon this colony? Unsaved turns are lost.</span>
+            <div class="train-row">
+              <button id="btn-newgame-yes" class="btn btn-small btn-danger">Abandon & start fresh</button>
+              <button id="btn-newgame-no" class="btn btn-small">Stay</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </span>
+    <button id="btn-endturn" class="btn btn-primary" title="Pass the season — key: E">End Turn ▸</button>
   </div>
 </div>
 <div id="context" class="hidden">
@@ -107,6 +126,9 @@ export const ui = {
   diploOpen: false,
   researchOpen: false,
   settingsOpen: false,
+  helpOpen: false,
+  researchTab: 'learning' as 'learning' | 'founders',
+  townTab: 'overview' as TownTab,
   selected: null as Selected,
   container: null as HTMLDivElement | null,
 
@@ -118,33 +140,103 @@ export const ui = {
     wrap.innerHTML = TEMPLATE;
     host.appendChild(wrap);
     this.container = wrap;
+    const togglePanel = (which: 'research' | 'diplo' | 'settings' | 'help') => {
+      const already =
+        (which === 'research' && this.researchOpen) || (which === 'diplo' && this.diploOpen)
+        || (which === 'settings' && this.settingsOpen) || (which === 'help' && this.helpOpen);
+      this.researchOpen = which === 'research' && !already;
+      this.diploOpen = which === 'diplo' && !already;
+      this.settingsOpen = which === 'settings' && !already;
+      this.helpOpen = which === 'help' && !already;
+      this.closeMenus();
+      this.refresh();
+    };
     this.$('#btn-endturn').addEventListener('click', () => this.cb.onEndTurn());
-    this.$('#btn-research').addEventListener('click', () => {
-      this.researchOpen = !this.researchOpen;
-      this.diploOpen = false;
-      this.settingsOpen = false;
-      this.refresh();
-    });
-    this.$('#btn-diplo').addEventListener('click', () => {
-      this.diploOpen = !this.diploOpen;
-      this.researchOpen = false;
-      this.settingsOpen = false;
-      this.refresh();
-    });
-    this.$('#btn-settings').addEventListener('click', () => {
-      this.settingsOpen = !this.settingsOpen;
-      this.researchOpen = false;
-      this.diploOpen = false;
-      this.refresh();
-    });
-    this.$('#btn-newgame').addEventListener('click', () => this.cb.onNewGame());
+    this.$('#btn-research').addEventListener('click', () => togglePanel('research'));
+    this.$('#btn-diplo').addEventListener('click', () => togglePanel('diplo'));
+    this.$('#btn-settings').addEventListener('click', () => togglePanel('settings'));
+    this.$('#btn-help').addEventListener('click', () => togglePanel('help'));
     this.$('#btn-causes').addEventListener('click', (e) => {
       e.stopPropagation();
+      this.$('#sys-menu').classList.add('hidden');
       this.$('#causes-menu').classList.toggle('hidden');
     });
-    document.addEventListener('click', () => this.$('#causes-menu').classList.add('hidden'));
-    this.$('#btn-save').addEventListener('click', () => this.cb.onSave());
-    this.$('#btn-load').addEventListener('click', () => this.cb.onLoad());
+    this.$('#btn-menu').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.$('#causes-menu').classList.add('hidden');
+      this.$('#sys-menu').classList.toggle('hidden');
+    });
+    this.$('#sys-menu').addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => this.closeMenus());
+    // New game asks first — one stray click should never burn a colony.
+    this.$('#btn-newgame').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.$('#btn-newgame').classList.add('hidden');
+      this.$('#newgame-confirm').classList.remove('hidden');
+    });
+    this.$('#btn-newgame-yes').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.resetNewGameRow();
+      this.cb.onNewGame();
+    });
+    this.$('#btn-newgame-no').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.resetNewGameRow();
+      this.$('#sys-menu').classList.add('hidden');
+    });
+    this.$('#btn-save').addEventListener('click', () => { this.closeMenus(); this.cb.onSave(); });
+    this.$('#btn-load').addEventListener('click', () => { this.closeMenus(); this.cb.onLoad(); });
+    // Clicking the dim backdrop around a panel closes it (pending events do not).
+    this.$('#modal').addEventListener('click', (e) => {
+      if (e.target !== this.$('#modal')) return;
+      if (this.settingsOpen || this.researchOpen || this.diploOpen || this.helpOpen) {
+        this.settingsOpen = this.researchOpen = this.diploOpen = this.helpOpen = false;
+        this.refresh();
+      }
+    });
+    document.addEventListener('keydown', (e) => this.onKey(e));
+  },
+
+  resetNewGameRow(): void {
+    this.$('#btn-newgame').classList.remove('hidden');
+    this.$('#newgame-confirm').classList.add('hidden');
+  },
+
+  closeMenus(): void {
+    this.$('#causes-menu').classList.add('hidden');
+    this.$('#sys-menu').classList.add('hidden');
+    this.resetNewGameRow();
+  },
+
+  panelOpen(): boolean {
+    return this.settingsOpen || this.researchOpen || this.diploOpen || this.helpOpen;
+  },
+
+  closePanel(): void {
+    this.settingsOpen = this.researchOpen = this.diploOpen = this.helpOpen = false;
+    this.refresh();
+  },
+
+  onKey(e: KeyboardEvent): void {
+    const t = e.target as HTMLElement | null;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (this.showIntro) return;
+    const k = e.key.toLowerCase();
+    if (e.key === 'Escape') {
+      if (this.$('#causes-menu') && !this.$('#causes-menu').classList.contains('hidden')) { this.closeMenus(); return; }
+      if (this.$('#sys-menu') && !this.$('#sys-menu').classList.contains('hidden')) { this.closeMenus(); return; }
+      if (this.panelOpen()) this.closePanel();
+      return;
+    }
+    if (this._s?.pendingEvents.length) return;
+    if (k === 'e') { const b = this.$('#btn-endturn') as HTMLButtonElement; if (!b.disabled) { e.preventDefault(); b.click(); } }
+    else if (k === 'r') this.$('#btn-research').click();
+    else if (k === 'd') this.$('#btn-diplo').click();
+    else if (k === 'h') this.$('#btn-help').click();
+    else if (k === 'm') { e.preventDefault(); this.$('#btn-menu').click(); }
+    else if (k === 's') { if (!this.$('#btn-save').classList.contains('hidden')) { e.preventDefault(); this.cb.onSave(); } }
+    else if (k === 'l') this.cb.onLoad();
   },
 
   $(sel: string): HTMLElement {
@@ -388,6 +480,13 @@ export const ui = {
     if (town) {
       const occupied = s.occupations.some((o) => o.townId === town.id);
       body.innerHTML = this.townHtml(s, town, occupied);
+      body.querySelectorAll<HTMLButtonElement>('[data-atab]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.townTab = b.dataset.atab as TownTab;
+          this.refresh();
+          this.$('#context').scrollTop = 0;
+        });
+      });
       if (town.owner === s.player) {
         const resumeBtn = body.querySelector('[data-resume]');
         if (resumeBtn) resumeBtn.addEventListener('click', () => this.cb.onResumeTrade());
@@ -726,9 +825,7 @@ export const ui = {
               : ''}
       </div>`;
     }).join('');
-    return `
-      <div class="ctx-title">${t.name} <span class="owner-badge owner-${t.owner}">${EMPIRE_NAMES[t.owner as Owner]}</span></div>
-      ${occNote}
+    const overview = `
       <div class="ctx-stats">
         <span>Population ${t.pop}</span>
         <span>Founded ${t.foundedYear}</span>
@@ -736,7 +833,7 @@ export const ui = {
         ${t.faith > 0 ? `<span style="color:${t.faith >= FAITH_TARGET ? 'var(--up)' : '#c9a86a'}">Faith ${Math.round(t.faith)}</span>` : ''}
       </div>
       <div class="${t.fed ? 'ctx-dim' : 'ctx-warn'}">
-        Fields: ${t.food} of ${Math.ceil(t.pop * 0.7)} food
+        Fields: ${Math.floor(t.food)} of ${Math.ceil(t.pop * 0.7)} food
         ${t.fed ? '' : ' — the town is hungry: it produces nothing and earns nothing'}
       </div>
       ${isEng ? (() => {
@@ -762,14 +859,37 @@ export const ui = {
              <div class="ctx-dim">This ground is ${inClaim.name} country. A witnessed deed (£60) ends their resentment of the town.</div>
              <button data-buyland="${t.id}" class="btn btn-small" ${s.treasury[s.player] < 60 ? 'disabled' : ''}>Buy the deed (£60)</button>`;
       })()}
-      <div class="ctx-sub">Stores</div>
-      ${stockRows}
-      ${workshopSection}
-      ${tradeSection}
-      ${buySection}
-      ${trainSection}${roadSection}
-      <div class="ctx-sub">Improvements</div>
-      ${impRows}
+      ${isEng ? '' : `<div class="ctx-sub">Stores</div>${stockRows}`}
+    `;
+    const stockBlock = `<div class="ctx-sub">Stores</div>
+      <div class="ctx-dim" style="margin-bottom:6px">What the town holds; a storehouse keeps ${STORAGE_CAP} of each good before it spoils.</div>
+      ${stockRows}${workshopSection}`;
+    const buildBlock = `<div class="ctx-sub">Improvements</div>${impRows}${roadSection}`;
+    if (!isEng) {
+      return `
+        <div class="ctx-title">${t.name} <span class="owner-badge owner-${t.owner}">${EMPIRE_NAMES[t.owner as Owner]}</span></div>
+        ${occNote}${overview}
+      `;
+    }
+    const tab = this.townTab;
+    const loaded = this.shipTotal(t.id);
+    const tabBtn = (id: TownTab, label: string, badge = '') =>
+      `<button data-atab="${id}" class="ctx-tab${tab === id ? ' active' : ''}">${label}${badge ? ` <span class="tab-badge">${badge}</span>` : ''}</button>`;
+    return `
+      <div class="ctx-head">
+        <div class="ctx-title">${t.name} <span class="owner-badge owner-${t.owner}">${EMPIRE_NAMES[t.owner as Owner]}</span></div>
+        <div class="ctx-tabs" role="tablist">
+          ${tabBtn('overview', 'Overview')}
+          ${tabBtn('trade', 'Trade', loaded > 0 ? `${loaded}/${SHIP_CARGO_CAP}` : '')}
+          ${tabBtn('build', 'Build')}
+          ${tabBtn('train', 'Train')}
+        </div>
+      </div>
+      ${occNote}
+      <div class="tab-pane${tab === 'overview' ? ' active' : ''}">${overview}</div>
+      <div class="tab-pane${tab === 'trade' ? ' active' : ''}">${stockBlock}${tradeSection}${buySection}</div>
+      <div class="tab-pane${tab === 'build' ? ' active' : ''}">${buildBlock}</div>
+      <div class="tab-pane${tab === 'train' ? ' active' : ''}">${trainSection}</div>
     `;
   },
 
@@ -784,6 +904,9 @@ export const ui = {
   renderModal(s: GameState) {
     const modal = this.$('#modal');
     const card = this.$('#modal-card');
+    const bindAll = (attr: string, fn: () => void) => {
+      card.querySelectorAll<HTMLElement>(`[${attr}]`).forEach((b) => b.addEventListener('click', fn));
+    };
     if (this.settingsOpen) {
       modal.classList.remove('hidden');
       card.innerHTML = this.settingsHtml(s);
@@ -800,10 +923,13 @@ export const ui = {
         const ta = card.querySelector<HTMLTextAreaElement>('#code-in');
         if (ta?.value.trim()) this.cb.onAdoptCode(ta.value.trim());
       });
-      card.querySelector('[data-settings-close]')?.addEventListener('click', () => {
-        this.settingsOpen = false;
-        this.refresh();
-      });
+      bindAll('data-settings-close', () => { this.settingsOpen = false; this.refresh(); });
+      return;
+    }
+    if (this.helpOpen) {
+      modal.classList.remove('hidden');
+      card.innerHTML = this.helpHtml();
+      bindAll('data-help-close', () => { this.helpOpen = false; this.refresh(); });
       return;
     }
     if (this.researchOpen) {
@@ -813,10 +939,12 @@ export const ui = {
         b.addEventListener('click', () => this.cb.onBuyTech(b.dataset.tech!)));
       card.querySelectorAll<HTMLButtonElement>('[data-founder]').forEach((b) =>
         b.addEventListener('click', () => this.cb.onBuyFounder(b.dataset.founder!)));
-      this.$('[data-research-close]')?.addEventListener('click', () => {
-        this.researchOpen = false;
-        this.refresh();
-      });
+      card.querySelectorAll<HTMLButtonElement>('[data-rtab]').forEach((b) =>
+        b.addEventListener('click', () => {
+          this.researchTab = b.dataset.rtab as 'learning' | 'founders';
+          this.refresh();
+        }));
+      bindAll('data-research-close', () => { this.researchOpen = false; this.refresh(); });
       return;
     }
     if (this.diploOpen) {
@@ -833,10 +961,7 @@ export const ui = {
           const [idx, good] = (b.dataset.sell ?? '').split(':');
           this.cb.onSellToTribe(Number(idx), good as GoodId);
         }));
-      this.$('[data-diplo-close]')?.addEventListener('click', () => {
-        this.diploOpen = false;
-        this.refresh();
-      });
+      bindAll('data-diplo-close', () => { this.diploOpen = false; this.refresh(); });
       return;
     }
     if (s.pendingEvents.length > 0) {
@@ -863,7 +988,7 @@ export const ui = {
   settingsHtml(s: GameState): string {
     const set = getSettings();
     return `
-      <div class="ctx-title">Settings</div>
+      ${this.modalHead('⚙ Settings', 'settings')}
       <label class="set-row"><input type="checkbox" data-setting="fog" ${set.fog ? 'checked' : ''}/> Fog of war <span class="dim">hide what your colony has not seen</span></label>
       <label class="set-row"><input type="checkbox" data-setting="sound" ${set.sound ? 'checked' : ''}/> Sound <span class="dim">small synthesised effects</span></label>
       <label class="set-row"><input type="checkbox" data-setting="music" ${set.music ? 'checked' : ''}/> Sea music <span class="dim">a slow synthesised pad</span></label>
@@ -874,6 +999,13 @@ export const ui = {
       <textarea id="code-in" class="code-box" rows="3" spellcheck="false" placeholder="Paste a colony code to adopt it"></textarea>
       <div class="train-row"><button id="btn-adopt-code" class="btn btn-small">Adopt colony code</button></div>
       <div class="train-row"><button data-settings-close class="btn btn-small">Close</button></div>`;
+  },
+
+  modalHead(title: string, kind: 'settings' | 'research' | 'diplo' | 'help'): string {
+    const attr = kind === 'settings' ? 'data-settings-close'
+      : kind === 'research' ? 'data-research-close'
+      : kind === 'diplo' ? 'data-diplo-close' : 'data-help-close';
+    return `<div class="modal-head"><span class="modal-head-t">${title}</span><button ${attr} class="modal-x" aria-label="Close panel (Esc)">✕</button></div>`;
   },
 
   researchHtml(s: GameState): string {
@@ -916,14 +1048,22 @@ export const ui = {
           </div>
         </div>`;
     }).join('');
+    const t = this.researchTab;
     return `
-      <h3 class="modal-title">The Learned Men</h3>
-      <p class="ev-body">Insight gathers where people read, worship, and mill grain: each fed town yields a little, more with a Meeting House or Mill. Spend it here to master a craft for the whole colony.</p>
-      <div class="tech-list">${rows}</div>
-      <h3 class="modal-title" style="margin-top:18px">Founders &amp; Notables</h3>
-      <p class="ev-body">Word of a serious colony reaches Europe, and its ablest people answer. Each comes once and keeps his promise forever.</p>
-      <div class="tech-list">${fRows}</div>
-      <button data-research-close class="btn" style="margin-top:14px">Close</button>
+      ${this.modalHead('The Learning', 'research')}
+      <div class="ctx-dim" style="margin-top:10px">Insight at hand: <b style="color:var(--gold)">✦${Math.floor(pool)}</b> — it gathers each season from fed towns, more from Meeting Houses and Mills.</div>
+      <div class="ctx-tabs">
+        <button data-rtab="learning" class="ctx-tab${t === 'learning' ? ' active' : ''}">Learning (${mine.length}/${TECHS.length})</button>
+        <button data-rtab="founders" class="ctx-tab${t === 'founders' ? ' active' : ''}">Founders (${(s.founders[s.player] ?? []).length}/${FOUNDERS.length})</button>
+      </div>
+      <div class="tab-pane${t === 'learning' ? ' active' : ''}">
+        <p class="ev-body">Insight gathers where people read, worship, and mill grain. Master a craft here and the whole colony keeps it.</p>
+        <div class="tech-list">${rows}</div>
+      </div>
+      <div class="tab-pane${t === 'founders' ? ' active' : ''}">
+        <p class="ev-body">Word of a serious colony reaches Europe, and its ablest people answer. Each comes once and keeps his promise forever.</p>
+        <div class="tech-list">${fRows}</div>
+      </div>
     `;
   },
 
@@ -983,14 +1123,37 @@ export const ui = {
     const legend = owners.map((o) => `<span class="stance-dot" style="background:${OWNER_HEX[o]}"></span> ${o === s.player ? 'yours' : EMPIRE_NAMES[o].toLowerCase()}`).join(' · ');
     const rivalNames = s.rivals.map((r) => EMPIRE_NAMES[r]).join(' and ');
     return `
-      <div class="ev-year">Diplomacy</div>
-      <h3 class="ev-title">The Peoples of this Land</h3>
-      <p class="ev-body">They were here long before your ships. Trade and words buy time;
+      ${this.modalHead('Diplomacy — the peoples of this land', 'diplo')}
+      <p class="ev-body" style="margin-top:10px">They were here long before your ships. Trade and words buy time;
       taking their land buys a grudge that outlives you. ${rivalNames} court${s.rivals.length === 1 ? 's' : ''} them too —
       each marker is an empire's standing: ${legend}. Win a nation's heart to <b>50</b> and lead the field, and you may have an ally.</p>
       ${rows}
       ${unknownNote}
       <button data-diplo-close class="btn btn-primary">Close</button>`;
+  },
+
+  helpHtml(): string {
+    return `
+      ${this.modalHead('How to play', 'help')}
+      <div class="help-body">
+        <h4 class="help-h">The season</h4>
+        <p class="ev-body">One turn is one season; four seasons make a year. Spend your moves, load your ships, then press <b>End Turn</b>. Goods have harvest seasons — wheat and tobacco in autumn, furs in winter, lumber in spring.</p>
+        <h4 class="help-h">The map</h4>
+        <p class="ev-body"><b>Drag</b> to orbit · <b>scroll</b> to zoom · <b>right-drag</b> to pan. Click a unit to select it; click a lit tile to march. Click the same tile again to switch between the men standing there. Fog of war keeps unseen ground blank until your rangers or ships see it.</p>
+        <h4 class="help-h">The colony</h4>
+        <p class="ev-body">A hungry town does nothing — watch <i>Fields</i>. Build a <b>dock</b> where the town touches water; workshops (weaver, smithy, refinery) turn two raw goods into one premium good. Stores hold 30 of each good; what doesn't ship spoils.</p>
+        <h4 class="help-h">The trade</h4>
+        <p class="ev-body">Open a town's <b>Trade</b> tab, load a ship, and send it to Europe; the Crown takes its duty on arrival. Flood one market and its price falls for good — leave it and it recovers. The nations ask specific lists each season: fulfil a demand from Diplomacy and they pay half again.</p>
+        <h4 class="help-h">The Crown &amp; the causes</h4>
+        <p class="ev-body">The King's duty climbs his ladder every twelve years. Pay, refuse, or sever trade. When every town's loyalty is 40 or less, the ⚑ menu opens the causes: <b>Independence</b> (then survive 48 seasons of the expedition he funded with your taxes), <b>a City upon a Hill</b> (Faith in 3 towns), or <b>the Ledger</b> (£11,000 exported).</p>
+        <h4 class="help-h">Keys</h4>
+        <div class="keys-grid">
+          <span><kbd>E</kbd> End Turn</span><span><kbd>R</kbd> Learning</span>
+          <span><kbd>D</kbd> Diplomacy</span><span><kbd>H</kbd> This help</span>
+          <span><kbd>S</kbd> Save</span><span><kbd>L</kbd> Load</span>
+          <span><kbd>M</kbd> Colony menu</span><span><kbd>Esc</kbd> Close anything</span>
+        </div>
+      </div>`;
   },
 
   demandLine(s: GameState, tr: Tribe, i: number): string {

@@ -26,7 +26,9 @@ for (let i = 0; i < 6; i++) {
   await hasChoice.click();
   await page.waitForTimeout(250);
 }
-// save mid-voyage
+// save mid-voyage (Save lives in the ☰ colony menu now)
+await page.dispatchEvent('#btn-menu', 'click');
+await page.waitForTimeout(200);
 await page.click('#btn-save');
 await page.waitForTimeout(300);
 const saved = await page.evaluate(() => {

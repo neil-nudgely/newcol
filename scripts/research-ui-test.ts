@@ -32,7 +32,9 @@ console.log('fallow buy disabled?', fallowDisabled);
 if (fallowBtn && !fallowDisabled) await fallowBtn.click();
 await page.waitForTimeout(150);
 
-// And send for Columbus (founder, cost 10)
+// And send for Columbus (founder, cost 10) — switch to the Founders tab first
+await page.click('#modal-card [data-rtab="founders"]');
+await page.waitForTimeout(150);
 const colBtn = await page.$('[data-founder="columbus"]');
 if (colBtn) await colBtn.scrollIntoViewIfNeeded();
 const colBtn2 = await page.$('[data-founder="columbus"]');

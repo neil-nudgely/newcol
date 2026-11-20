@@ -135,10 +135,15 @@ export const scene: SceneView = {
     const camera = new THREE.PerspectiveCamera(
       45, container.clientWidth / container.clientHeight, 0.1, 500,
     );
-    camera.position.set(mapCX, 36, mapCZ + 34);
+    // Open on the colony cradle, not the whole dark map: the player's first
+    // units (else the map centre) become the camera's subject.
+    const cradle = s.units.find((u) => u.owner === s.player) ?? s.units[0];
+    const focusX = cradle ? hexCenterX(cradle.q) : mapCX;
+    const focusZ = cradle ? hexCenterZ(cradle.q, cradle.r) : mapCZ;
+    camera.position.set(focusX, 30, focusZ + 28);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(mapCX, 0, mapCZ);
+    controls.target.set(focusX, 0, focusZ);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 8;

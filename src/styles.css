@@ -114,9 +114,30 @@ body {
 
 /* ---------- context panel ---------- */
 #context {
-  position: absolute; top: 64px; right: 14px; width: 300px;
+  position: absolute; top: 64px; right: 14px; width: 380px;
   max-height: calc(100% - 84px); overflow-y: auto;
 }
+#context .ctx-head {
+  position: sticky; top: -14px; z-index: 3;
+  margin: -14px -14px 8px;
+  padding: 14px 14px 6px;
+  background: linear-gradient(180deg, rgba(16, 26, 40, 1) 78%, rgba(16, 26, 40, 0));
+}
+.ctx-tabs { display: flex; gap: 4px; margin-top: 8px; }
+.ctx-tab {
+  font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--dim); background: transparent;
+  border: 1px solid transparent; border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0; padding: 4px 10px; cursor: pointer;
+}
+.ctx-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+.ctx-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+.tab-badge {
+  font-size: 10px; color: #1a1206; background: var(--gold);
+  border-radius: 8px; padding: 0 5px; margin-left: 2px;
+}
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
 .ctx-card {
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -423,4 +444,60 @@ body {
   border-radius: 6px;
   padding: 6px;
   resize: vertical;
+}
+
+/* ---------- colony menu (top bar dropdown) ---------- */
+.hud-sep { width: 1px; height: 22px; background: var(--panel-border); margin: 0 2px; }
+.sys-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 250px;
+  background: #101c2c;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.sys-item {
+  font: inherit; font-size: 13px; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  text-align: left;
+  background: transparent; border: 1px solid transparent; border-radius: 7px;
+  padding: 8px 10px; cursor: pointer; color: var(--text);
+}
+.sys-item:hover { background: #243550; border-color: #3b5578; }
+.sys-item.sys-danger { color: #e88b70; }
+.sys-sep { height: 1px; background: var(--panel-border); margin: 4px 6px; }
+.sys-confirm { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+kbd {
+  font: inherit; font-size: 10px; font-weight: 700;
+  background: #0c1522; border: 1px solid var(--panel-border); border-bottom-width: 2px;
+  border-radius: 4px; padding: 1px 5px; color: var(--dim);
+}
+
+/* ---------- modal chrome ---------- */
+.modal-head {
+  position: sticky; top: -22px; z-index: 3;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin: -22px -24px 0; padding: 18px 24px 10px;
+  background: linear-gradient(180deg, rgba(16, 26, 40, 1) 80%, rgba(16, 26, 40, 0));
+}
+.modal-head-t { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
+.modal-x {
+  font: inherit; font-size: 14px; line-height: 1;
+  background: #1c2a3f; color: var(--dim);
+  border: 1px solid var(--panel-border); border-radius: 8px;
+  width: 30px; height: 30px; cursor: pointer;
+}
+.modal-x:hover { color: var(--text); background: #243550; }
+.help-h { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin: 16px 0 4px; }
+.help-body .ev-body { font-size: 13.5px; }
+.keys-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px;
+  font-size: 12.5px; color: var(--dim); margin-top: 6px;
 }
