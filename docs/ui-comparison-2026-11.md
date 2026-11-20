@@ -62,18 +62,24 @@ All patterns adapted *structurally* — names, wording and chrome stay Newcol's 
 - No parchment/VGA chrome: our panels are the same dark glass everywhere; FreeCol's look is
   its own period homage, ours is a modernist counter-take on the same subject.
 
-## Remaining backlog (visual/UX only — mechanics live in original-mechanics.md)
+## Backlog — all five done same day (2026-11-20)
 
-1. **Europe market screen** — a single market view (all empires, buy/sell, drift arrows)
-   like FreeCol's Royal Market screen; today trade is per-town in the Trade tab only.
-2. **Minimap** — FreeCol's compass-map bottom-left; with fog it earns its keep once maps
-   grow past ~40×40 (we're at the margin now that the camera no longer starts adrift).
-3. **Unit report screen** — a "your people" list (Orders menu equivalent) for late-game when
-   20+ units roam; today it's click-the-map.
-4. **Tile readability pass** — FreeCol signals road/terrain state at a glance; our roads are
-   pitched planks (good in close-up, faint at distance). Consider a faint lane glow when zoomed out.
-5. Intro HUD buttons (Research/Diplomacy/End Turn) still sit live behind the crown-choice
-   card; disable them until Begin.
+1. **Europe market screen** ✓ — `Market` button / `W`: sell price + trend arrow, a
+   *market's memory* bar per good (starved ↔ glutted, from `supply[o][g]`), import buy prices.
+   Rivals' markets stay hidden (each crown has its own; your trades move yours). `after-08-market.png`.
+2. **Minimap** ✓ — canvas top-left: fog truth, roads, towns (own outlined), your units,
+   selection ring; click jumps the camera (`scene.ts drawMini`). `after-07-minimap.png`.
+3. **Unit report (Units / U)** ✓ — every land unit + frigates with place/state, Select jumps
+   the camera and picks the unit; ships at sea list cargo, value and ETA (`unitsHtml`).
+   `after-09-units.png`.
+4. **Road readability** ✓ — an unlit wider dirt lane laid under the planks; reads at orbit
+   distance, planks keep their slope-pitched detail up close. `after-10-road-zoomout.png`.
+5. **Intro HUD** ✓ — buttons behind the crown-choice card are dimmed and inert until Begin
+   (`#hud.intro-off`).
+
+Bonus from the FreeCol deep-verification (see original-mechanics.md "Deep verification"):
+the war now ends the FreeCol way — **break all five expeditions and the King makes peace
+early** instead of waiting out the 48-season ledger ("The King Makes His Peace" victory).
 
 ## Reproducing the evidence
 

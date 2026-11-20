@@ -48,6 +48,8 @@ interface Callbacks {
   onBuyLand: (townId: number) => void;
   onRoad: (fromId: number, toId: number) => void;
   onSetting: (key: 'fog' | 'sound' | 'music', value: boolean) => void;
+  onSelectUnit: (unitId: number) => void;
+  onCenter: (q: number, r: number) => void;
   onAdoptCode: (code: string) => void;
   onResumeTrade: () => void;
   onSave: () => void;
@@ -72,6 +74,8 @@ const TEMPLATE = `
     </span>
     <button id="btn-research" class="btn btn-ghost" title="Learning and Founders — key: R">Research</button>
     <button id="btn-diplo" class="btn btn-ghost" title="The nations of the land and the rival crowns — key: D">Diplomacy</button>
+    <button id="btn-market" class="btn btn-ghost" title="Europe's markets: what goods fetch now, and what Europe remembers you dumping — key: W">Market</button>
+    <button id="btn-units" class="btn btn-ghost" title="Your people under arms and your ships at sea — key: U">Units</button>
     <span class="hud-sep" aria-hidden="true"></span>
     <span id="sys-wrap" class="causes-wrap">
       <button id="btn-menu" class="btn btn-ghost" aria-haspopup="true" aria-label="Colony menu" title="Colony menu — key: M">☰</button>
@@ -127,6 +131,8 @@ export const ui = {
   researchOpen: false,
   settingsOpen: false,
   helpOpen: false,
+  marketOpen: false,
+  unitsOpen: false,
   researchTab: 'learning' as 'learning' | 'founders',
   townTab: 'overview' as TownTab,
   selected: null as Selected,
@@ -140,14 +146,18 @@ export const ui = {
     wrap.innerHTML = TEMPLATE;
     host.appendChild(wrap);
     this.container = wrap;
-    const togglePanel = (which: 'research' | 'diplo' | 'settings' | 'help') => {
-      const already =
-        (which === 'research' && this.researchOpen) || (which === 'diplo' && this.diploOpen)
-        || (which === 'settings' && this.settingsOpen) || (which === 'help' && this.helpOpen);
+    const togglePanel = (which: 'research' | 'diplo' | 'settings' | 'help' | 'market' | 'units') => {
+      const isOpen = (k: typeof which) =>
+        (k === 'research' && this.researchOpen) || (k === 'diplo' && this.diploOpen)
+        || (k === 'settings' && this.settingsOpen) || (k === 'help' && this.helpOpen)
+        || (k === 'market' && this.marketOpen) || (k === 'units' && this.unitsOpen);
+      const already = isOpen(which);
       this.researchOpen = which === 'research' && !already;
       this.diploOpen = which === 'diplo' && !already;
       this.settingsOpen = which === 'settings' && !already;
       this.helpOpen = which === 'help' && !already;
+      this.marketOpen = which === 'market' && !already;
+      this.unitsOpen = which === 'units' && !already;
       this.closeMenus();
       this.refresh();
     };
@@ -156,6 +166,8 @@ export const ui = {
     this.$('#btn-diplo').addEventListener('click', () => togglePanel('diplo'));
     this.$('#btn-settings').addEventListener('click', () => togglePanel('settings'));
     this.$('#btn-help').addEventListener('click', () => togglePanel('help'));
+    this.$('#btn-market').addEventListener('click', () => togglePanel('market'));
+    this.$('#btn-units').addEventListener('click', () => togglePanel('units'));
     this.$('#btn-causes').addEventListener('click', (e) => {
       e.stopPropagation();
       this.$('#sys-menu').classList.add('hidden');
@@ -189,9 +201,8 @@ export const ui = {
     // Clicking the dim backdrop around a panel closes it (pending events do not).
     this.$('#modal').addEventListener('click', (e) => {
       if (e.target !== this.$('#modal')) return;
-      if (this.settingsOpen || this.researchOpen || this.diploOpen || this.helpOpen) {
-        this.settingsOpen = this.researchOpen = this.diploOpen = this.helpOpen = false;
-        this.refresh();
+      if (this.panelOpen()) {
+        this.closePanel();
       }
     });
     document.addEventListener('keydown', (e) => this.onKey(e));
@@ -209,11 +220,13 @@ export const ui = {
   },
 
   panelOpen(): boolean {
-    return this.settingsOpen || this.researchOpen || this.diploOpen || this.helpOpen;
+    return this.settingsOpen || this.researchOpen || this.diploOpen || this.helpOpen
+      || this.marketOpen || this.unitsOpen;
   },
 
   closePanel(): void {
     this.settingsOpen = this.researchOpen = this.diploOpen = this.helpOpen = false;
+    this.marketOpen = this.unitsOpen = false;
     this.refresh();
   },
 
@@ -233,6 +246,8 @@ export const ui = {
     if (k === 'e') { const b = this.$('#btn-endturn') as HTMLButtonElement; if (!b.disabled) { e.preventDefault(); b.click(); } }
     else if (k === 'r') this.$('#btn-research').click();
     else if (k === 'd') this.$('#btn-diplo').click();
+    else if (k === 'w') this.$('#btn-market').click();
+    else if (k === 'u') this.$('#btn-units').click();
     else if (k === 'h') this.$('#btn-help').click();
     else if (k === 'm') { e.preventDefault(); this.$('#btn-menu').click(); }
     else if (k === 's') { if (!this.$('#btn-save').classList.contains('hidden')) { e.preventDefault(); this.cb.onSave(); } }
@@ -315,7 +330,14 @@ export const ui = {
   refresh() {
     if (!this.container) return;
     this.$('#intro').classList.toggle('hidden', !this.showIntro);
-    if (this.showIntro) return;
+    // While the crown-choice card is up the HUD is scenery, not controls.
+    this.$('#hud').classList.toggle('intro-off', this.showIntro);
+    if (this.showIntro) {
+      this.settingsOpen = this.researchOpen = this.diploOpen = this.helpOpen = false;
+      this.marketOpen = this.unitsOpen = false;
+      this.$('#modal').classList.add('hidden');
+      return;
+    }
     const s = this._s!;
     const canEnd = s.pendingEvents.length === 0 && !s.victory;
     (this.$('#btn-endturn') as HTMLButtonElement).disabled = !canEnd;
@@ -932,6 +954,29 @@ export const ui = {
       bindAll('data-help-close', () => { this.helpOpen = false; this.refresh(); });
       return;
     }
+    if (this.marketOpen) {
+      modal.classList.remove('hidden');
+      card.innerHTML = this.marketHtml(s);
+      bindAll('data-market-close', () => { this.marketOpen = false; this.refresh(); });
+      return;
+    }
+    if (this.unitsOpen) {
+      modal.classList.remove('hidden');
+      card.innerHTML = this.unitsHtml(s);
+      card.querySelectorAll<HTMLElement>('[data-uselect]').forEach((b) =>
+        b.addEventListener('click', () => {
+          this.unitsOpen = false;
+          this.cb.onSelectUnit(Number(b.dataset.uselect));
+          this.refresh();
+        }));
+      card.querySelectorAll<HTMLElement>('[data-ucenter]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const [q, r] = (b.dataset.ucenter ?? '0:0').split(':');
+          this.cb.onCenter(Number(q), Number(r));
+        }));
+      bindAll('data-units-close', () => { this.unitsOpen = false; this.refresh(); });
+      return;
+    }
     if (this.researchOpen) {
       modal.classList.remove('hidden');
       card.innerHTML = this.researchHtml(s);
@@ -1001,10 +1046,12 @@ export const ui = {
       <div class="train-row"><button data-settings-close class="btn btn-small">Close</button></div>`;
   },
 
-  modalHead(title: string, kind: 'settings' | 'research' | 'diplo' | 'help'): string {
+  modalHead(title: string, kind: 'settings' | 'research' | 'diplo' | 'help' | 'market' | 'units'): string {
     const attr = kind === 'settings' ? 'data-settings-close'
       : kind === 'research' ? 'data-research-close'
-      : kind === 'diplo' ? 'data-diplo-close' : 'data-help-close';
+      : kind === 'diplo' ? 'data-diplo-close'
+      : kind === 'market' ? 'data-market-close'
+      : kind === 'units' ? 'data-units-close' : 'data-help-close';
     return `<div class="modal-head"><span class="modal-head-t">${title}</span><button ${attr} class="modal-x" aria-label="Close panel (Esc)">✕</button></div>`;
   },
 
@@ -1132,6 +1179,72 @@ export const ui = {
       <button data-diplo-close class="btn btn-primary">Close</button>`;
   },
 
+  marketHtml(s: GameState): string {
+    const IMPORTS: GoodId[] = ['tradeGoods', 'tools', 'muskets'];
+    const rows = GOODS.filter((g) => g.era <= s.era).map((g) => {
+      const sell = s.sellP[s.player][g.id];
+      const prev = s.prevPrices[g.id];
+      const arrow = sell > prev ? '<span class="up">▲</span>' : sell < prev ? '<span class="down">▼</span>' : '<span class="dim">·</span>';
+      const m = g.market;
+      // Europe's memory of your dumping: -m.supply (starved) … 0 (normal) … +m.supply (flooded)
+      const pct = Math.max(2, Math.min(98, 50 + (s.supply[s.player][g.id] / m.supply) * 50));
+      const mood = pct > 66 ? 'glutted' : pct > 56 ? 'well fed' : pct < 22 ? 'starving' : pct < 44 ? 'short' : 'steady';
+      const buy = IMPORTS.includes(g.id) ? `£${Math.round(mBuy(s, s.player, g.id))}` : '<span class="dim">—</span>';
+      return `<div class="mkt-row">
+        <span class="mkt-name">${g.name}</span>
+        <span class="mkt-price" title="What Europe pays you for one now">£${sell} ${arrow}</span>
+        <span class="mkt-bar" title="Europe's memory — every £ you dumped still weighs on the price; an untouched market recovers"><span class="mkt-mood" style="left:${pct}%"></span></span>
+        <span class="mkt-mood-l">${mood}</span>
+        <span class="mkt-buy" title="Europe sells imports at a spread over selling">${buy}</span>
+      </div>`;
+    }).join('');
+    return `
+      ${this.modalHead(`Europe — your market, ${EMPIRE_NAMES[s.player]}`, 'market')}
+      <p class="ev-body" style="margin-top:10px">Prices move at most £1 a season. Every load you land stays in Europe's memory until the market digests it; leave a good alone and its price drifts back up. ${s.tradeSevered ? '<b class="down">Your ports are sealed — nothing lands until trade resumes.</b>' : ''}</p>
+      <div class="mkt-head"><span>Good</span><span>Sell</span><span class="dim">Market's memory</span><span></span><span>Buy</span></div>
+      <div class="mkt-list">${rows}</div>
+      <p class="ctx-dim" style="margin-top:10px">Buy column: the only goods Europe sells you — trade goods, tools, muskets — at a spread over the sell price. Loading and selling happen at your towns' Trade tab.</p>
+      <button data-market-close class="btn btn-primary" style="margin-top:12px">Close</button>
+    `;
+  },
+
+  unitsHtml(s: GameState): string {
+    const KIND_ICON: Record<UnitKind, string> = { settler: '🏠', militia: '⚔', soldier: '🎖', ranger: '🌲', frigate: '⛵' };
+    const KIND_NAME: Record<UnitKind, string> = { settler: 'Settler', militia: 'Militiaman', soldier: 'Line Soldier', ranger: 'Ranger', frigate: 'Frigate' };
+    const mine = s.units.filter((u) => u.owner === s.player);
+    const sorted = [...mine].sort((a, b) => KIND_NAME[a.kind].localeCompare(KIND_NAME[b.kind]) || a.r - b.r || a.q - b.q);
+    const rows = sorted.map((u) => {
+      const town = townAt(s, u.q, u.r);
+      const where = town ? town.name : `${u.q},${u.r}`;
+      const st = u.kind === 'frigate'
+        ? (u.moveLeft > 0 ? 'at sea' : 'in harbour')
+        : u.moveLeft > 0 ? `${u.moveLeft} moves left` : 'holding';
+      const vet = (u.veterans ?? 0) > 0 ? ` · ${(u.veterans ?? 0)} veteran${(u.veterans ?? 0) > 1 ? 's' : ''}` : '';
+      return `<div class="rep-row">
+        <span class="rep-kind">${KIND_ICON[u.kind]} ${KIND_NAME[u.kind]}${vet}</span>
+        <span class="ctx-dim">${where} · ${st}</span>
+        <button data-uselect="${u.id}" class="btn btn-small">Select</button>
+      </div>`;
+    }).join('') || '<div class="ctx-dim">No armed or settling folk — train them in a town.</div>';
+    const atSea = s.ships.filter((sh) => sh.owner === s.player).map((sh) => {
+      const goods = Object.values(sh.cargo).reduce((a, n) => a + (n ?? 0), 0);
+      const eta = Math.max(0, Math.ceil(sh.voyage - sh.t));
+      return `<div class="rep-row">
+        <span class="rep-kind">🚢 ${sh.townName} → Europe${sh.escort ? ' (escorted)' : ''}</span>
+        <span class="ctx-dim">${goods} goods · £${Math.round(sh.value)}${eta > 0 ? ` · ${eta} season${eta > 1 ? 's' : ''} out` : ' · arriving'}</span>
+        <button data-ucenter="${sh.fromQ}:${sh.fromR}" class="btn btn-small">Look</button>
+      </div>`;
+    }).join('');
+    return `
+      ${this.modalHead(`The colony's people & ships — ${EMPIRE_NAMES[s.player]}`, 'units')}
+      <div class="rep-head"><span>Unit</span><span>Where / state</span><span></span></div>
+      ${rows}
+      ${atSea ? `<div class="ctx-sub" style="margin-top:14px">Ships at sea</div>${atSea}` : ''}
+      <p class="ctx-dim" style="margin-top:10px">Select jumps the camera to the unit and picks it up. Frigates at anchor read as "in harbour" — put them to sea to shadow your docks.</p>
+      <button data-units-close class="btn btn-primary" style="margin-top:12px">Close</button>
+    `;
+  },
+
   helpHtml(): string {
     return `
       ${this.modalHead('How to play', 'help')}
@@ -1149,7 +1262,8 @@ export const ui = {
         <h4 class="help-h">Keys</h4>
         <div class="keys-grid">
           <span><kbd>E</kbd> End Turn</span><span><kbd>R</kbd> Learning</span>
-          <span><kbd>D</kbd> Diplomacy</span><span><kbd>H</kbd> This help</span>
+          <span><kbd>D</kbd> Diplomacy</span><span><kbd>W</kbd> Market</span>
+          <span><kbd>U</kbd> Units</span><span><kbd>H</kbd> This help</span>
           <span><kbd>S</kbd> Save</span><span><kbd>L</kbd> Load</span>
           <span><kbd>M</kbd> Colony menu</span><span><kbd>Esc</kbd> Close anything</span>
         </div>

@@ -501,3 +501,59 @@ kbd {
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px;
   font-size: 12.5px; color: var(--dim); margin-top: 6px;
 }
+
+/* ---------- minimap ---------- */
+#minimap {
+  position: absolute; left: 14px; top: 60px;
+  background: rgba(16, 26, 40, 0.9);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 5px;
+  cursor: crosshair;
+  z-index: 4;
+}
+#minimap canvas { display: block; image-rendering: pixelated; border-radius: 4px; }
+
+/* ---------- intro lock ---------- */
+#hud.intro-off .hud-right { opacity: 0.35; pointer-events: none; }
+
+/* ---------- market screen ---------- */
+.mkt-head {
+  display: grid; grid-template-columns: 110px 74px 1fr 64px 56px;
+  gap: 10px; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--dim); padding: 10px 0 4px; border-bottom: 1px solid var(--panel-border);
+}
+.mkt-list { display: flex; flex-direction: column; }
+.mkt-row {
+  display: grid; grid-template-columns: 110px 74px 1fr 64px 56px;
+  gap: 10px; align-items: center;
+  font-size: 13px; padding: 5px 0;
+  border-bottom: 1px solid rgba(42, 58, 82, 0.4);
+}
+.mkt-name { font-weight: 600; }
+.mkt-price { font-weight: 700; }
+.mkt-bar {
+  position: relative; height: 8px; border-radius: 4px;
+  background: linear-gradient(90deg, #4e7a52, #6b6350, #8f3a26);
+  opacity: 0.8;
+}
+.mkt-mood {
+  position: absolute; top: -3px; width: 5px; height: 14px;
+  background: #f2e4c4; border-radius: 2px; transform: translateX(-50%);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+}
+.mkt-mood-l { font-size: 11px; color: var(--dim); text-align: center; }
+.mkt-buy { text-align: right; font-weight: 600; }
+
+/* ---------- units report ---------- */
+.rep-head, .rep-row {
+  display: grid; grid-template-columns: 1fr 1.2fr auto;
+  gap: 12px; align-items: center;
+}
+.rep-head {
+  font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim);
+  padding: 10px 0 4px; border-bottom: 1px solid var(--panel-border);
+}
+.rep-row { font-size: 13px; padding: 6px 0; border-bottom: 1px solid rgba(42, 58, 82, 0.4); }
+.rep-kind { font-weight: 600; }
+.rep-row .btn { justify-self: end; }

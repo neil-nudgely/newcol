@@ -304,6 +304,14 @@ ui.init({
     else rec(s, 'tech', [id]);
     afterChange();
   },
+  onSelectUnit: (unitId) => {
+    const u = s.units.find((x) => x.id === unitId);
+    if (!u) return;
+    sel = { q: u.q, r: u.r, unitId: u.id };
+    scene.centerOn(u.q, u.r);
+    afterChange();
+  },
+  onCenter: (q, r) => scene.centerOn(q, r),
   onSetting: (key, value) => {
     setSetting(key, value);
     if (key === 'music') setMusic(value);

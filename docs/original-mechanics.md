@@ -227,10 +227,43 @@ All eight backlog items are implemented (2026-11-17). Follow-up pass (same day):
 (§4: farmers/artisans/traders assigned from pop against terrain+building slots — jobSlots/jobWorkers
 in sim.ts), hotseat 2P (s.humans rotation + s.crownSubject so crown machinery tracks the first colony;
 per-owner exportValBy + Victory.owner),, Custom House season quota (§9: £100/£200 landed per town per season, SALES_CAP),
-roads drawn on the map, fog/sound settings, onboarding hints, and colony codes (src/replay.ts:
-seed + action log = byte-exact replay — the async-multiplayer foundation). Remaining open verification notes:
-river navigation rules and REF spawn cadence were matched to FreeCol qualitatively, not
-constant-for-constant; the market formula (§2) is validated against `MarketData.java`.
+roads drawn on the map, fog/sound settings, onboarding hints, and colony codes (src/replay.ts: seed + action log =
+byte-exact replay — the async-multiplayer foundation).
+
+## Deep verification (2026-11-20, done)
+
+Sparse-cloned FreeCol trunk into a temp dir and read it for facts (read-only; nothing copied).
+The old open questions, answered, with our divergence ledger:
+
+**Rivers.** FreeCol rivers are a *display/production overlay on land tiles* (4-direction flags,
+magnitude 0–3, `TileImprovement`); navigable rivers exist only as the optional `greatRiver`
+*water* tile (move-cost 3), whose map generator is **off by default** — default FreeCol ships
+never sail inland. Ships dock **only at settlement tiles**; a river port needs a contiguous
+greatRiver chain to the sea (`Map.resetHighSeasCount` BFS; `Settlement.isConnectedPort`).
+Land units: rivers never block and never cost extra — moving *along* connected river tiles
+costs 1 MP (same mechanic as roads); there is no ford or rapids concept anywhere.
+**Ours (kept, deliberate):** river is a first-class hex we let cargo ships sail and dock on,
+and land units ford rivers at cost 2. Divergence noted in UI text already (river dock copy).
+
+**REF / the war.** FreeCol: **no royal troops on the map before declaration** — the King's
+peacetime meddling is tax raises (cap 50–75% by difficulty), an abstract ADD_TO_REF pool, and
+mercenary offers. On declaration the *whole* accumulated force spawns at once and targets the
+weakest connected port; later waves (Intervention Force) come when **cumulative bell/liberty
+production while rebel** crosses a difficulty threshold (2000/3500/5000/6500/8000) — *not* a
+timer, and taxes paid do **not** drive them. The war ends by **surrender**: REF holds no
+settlements and has <7 land or <2 naval units → the King grants recognition.
+**Ours:** five expeditions on a 16-season cadence, strength scaling with lifetime taxes (our
+"he funds them with your money" thesis), war-victory at 48 seasons — **now plus** the FreeCol
+surrender rule: after all five expeditions are broken with no town occupied, the King makes
+peace early (`warPhase`, "The King Makes His Peace"). Bell-scaling stays mapped to our
+faith/loyalty vocabulary rather than a separate liberty stock (§6 note holds).
+
+**Market.** Current FreeCol trunk has **one market per player** (single sell/buy price pair,
+bounds £1–19; `Player.market`, `MarketData`); there is no `PriceModel.java` anymore and no
+per-EU-nation price arrays — an older note in this doc is corrected. Our per-owner market with
+supply-digest/attrition drift (§2) is the same model family; our per-town SALES_CAP has no
+FreeCol equivalent (kept — it is our shipping cadence). The new **Market screen** (W key)
+surfaces `sellP`/`buyP`/`supply` per good directly from these fields.
 
 License guardrail: FreeCol is GPL-2.0 and Fandom tables are CC-BY-SA — facts and numbers
 migrate to our code (re-expressed as our own constants with notes in this doc); no FreeCol

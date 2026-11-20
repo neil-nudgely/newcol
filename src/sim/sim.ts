@@ -1512,6 +1512,23 @@ function warPhase(s: GameState): void {
       });
     }
   }
+  // Verified against FreeCol's surrender rule (docs/ui-comparison-2026-11.md): a beaten
+  // REF yields peace without waiting out the calendar. Ours: all five expeditions spent,
+  // none incoming, no town under guard — London closes the ledger early.
+  if (!s.victory && s.wavesFired >= 5 && !s.garrison && s.occupations.length === 0 && engTowns.length >= 2) {
+    s.warActive = false;
+    s.victory = { kind: 'independence', year: s.year, owner: s.crownSubject, reason: 'five expeditions broken on the colony’s muskets. London’s war ledger ran red, and the King made his peace.' };
+    s.log.unshift(`${s.year} — The King counts his regiments and his guineas, and chooses peace.`);
+    pushEvent(s, {
+      kind: 'declare',
+      title: 'The King Makes His Peace',
+      body:
+        `Five expeditions have come and gone; the last ${s.wavesFired === 5 ? 'of them' : ''} lies in the seabed or the ` +
+        `town's charity. London's accountants set the war's cost against its duty revenue and find the colony cheaper ` +
+        `kept than chased. Commissioners, letters, then peace: the towns keep their paper and their guns.`,
+    });
+    return;
+  }
   if (s.warTurns >= 48 && !s.garrison && s.occupations.length === 0) {
     s.warActive = false;
     if (engTowns.length >= 2) {

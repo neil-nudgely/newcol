@@ -96,6 +96,10 @@ interface SceneInternal {
   tileCb: (q: number, r: number) => void;
   time: number;
   selectedUnit: number | null;
+  mini: HTMLCanvasElement | null;
+  miniPx: number;
+  miniWrap: HTMLDivElement | null;
+  sel: { q: number; r: number } | null;
 }
 
 export interface SceneView {
@@ -104,6 +108,7 @@ export interface SceneView {
   update(dt: number, s: GameState): void;
   select(sel: { q: number; r: number; unitId?: number } | null): void;
   setReachable(tiles: Array<{ q: number; r: number }>): void;
+  centerOn(q: number, r: number): void;
   screenPos(q: number, r: number): { x: number; y: number } | null;
   shipRoute(q: number, r: number): Array<{ q: number; r: number; terrain: string }>;
   shipPos(id: number): { x: number; z: number } | null;
@@ -272,6 +277,23 @@ export const scene: SceneView = {
     labels.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;';
     container.appendChild(labels);
 
+    // Minimap: the same terrain/fog truth, tiny, clickable to jump the camera.
+    const miniWrap = document.createElement('div');
+    miniWrap.id = 'minimap';
+    const miniPx = Math.max(3, Math.min(6, Math.floor(150 / Math.max(s.mapW, s.mapH))));
+    const mini = document.createElement('canvas');
+    mini.width = s.mapW * miniPx;
+    mini.height = s.mapH * miniPx;
+    mini.title = 'The known world — click to look there';
+    miniWrap.appendChild(mini);
+    container.appendChild(miniWrap);
+    mini.addEventListener('click', (e) => {
+      const rect = mini.getBoundingClientRect();
+      const q = Math.floor((e.clientX - rect.left) / (rect.width / s.mapW));
+      const r = Math.floor((e.clientY - rect.top) / (rect.height / s.mapH));
+      if (q >= 0 && q < s.mapW && r >= 0 && r < s.mapH) scene.centerOn(q, r);
+    });
+
     const shipMeshes = new Map<number, ShipMesh>();
     const raycaster = new THREE.Raycaster();
     let downX = 0, downY = 0;
@@ -305,7 +327,7 @@ export const scene: SceneView = {
       renderer, sceneRoot, camera, controls, terrain, townsGroup, roadsGroup, tribesGroup,
       shipsGroup, fleetGroup, unitsGroup, reachGroup, labels, ring, marker, shipMeshes,
       unitRenders: new Map(), treeTrunks, treeLeaves, treeData, state: s, tileCb: savedTileCb ?? (() => {}), time: 0,
-      selectedUnit: null,
+      selectedUnit: null, mini, miniPx, miniWrap, sel: null,
     };
 
     this.refresh(s);
@@ -337,7 +359,10 @@ export const scene: SceneView = {
     // A unit box reused for every segment; each is scaled and yawed to link two tile
     // centres, so the lane reads as one connected track, not scattered planks.
     const segGeo = new THREE.BoxGeometry(1, 1, 1);
-    const plankMat = new THREE.MeshLambertMaterial({ color: 0x7a5c3a });
+    const plankMat = new THREE.MeshLambertMaterial({ color: 0x8a6a42 });
+    // A wider unlit dirt lane under the planks: readable at orbit distance, where lit
+    // planks shrink to nothing against the grass.
+    const laneMat = new THREE.MeshBasicMaterial({ color: 0x4d3a24 });
     const seen = (ti: number) => !fogOn || s.explored[ti];
     for (const rd of s.roads) {
       for (const ti of rd.tiles) {
@@ -360,6 +385,11 @@ export const scene: SceneView = {
         const dz = bz - az;
         const run = Math.hypot(dx, dz);
         const len = Math.hypot(dx, dy, dz) + 0.22; // overlap the joints so the track is unbroken
+        const lane = new THREE.Mesh(segGeo, laneMat);
+        lane.position.set((ax + bx) / 2, (ay + by) / 2 - 0.035, (az + bz) / 2);
+        lane.quaternion.setFromUnitVectors(ROAD_X_AXIS, new THREE.Vector3(dx, dy, dz).normalize());
+        lane.scale.set(len + 0.3, 0.03, 0.62);
+        v.roadsGroup.add(lane);
         const seg = new THREE.Mesh(segGeo, plankMat);
         seg.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
         // Point the plank's long axis along the true 3D slope — yaw alone let the ends
@@ -475,6 +505,18 @@ export const scene: SceneView = {
       const uIdx = u.r * s.mapW + u.q;
       ur.group.visible = u.owner === s.player || !getSettings().fog || s.visible[uIdx];
     }
+    drawMini(v);
+  },
+
+  centerOn(q, r) {
+    const v = this._s;
+    if (!v) return;
+    const x = hexCenterX(q);
+    const z = hexCenterZ(q, r);
+    const off = v.camera.position.clone().sub(v.controls.target);
+    v.controls.target.set(x, 0, z);
+    v.camera.position.set(x + off.x, Math.max(12, off.y), z + off.z);
+    v.controls.update();
   },
 
   setReachable(tiles: Array<{ q: number; r: number }>) {
@@ -585,6 +627,8 @@ export const scene: SceneView = {
   select(sel) {
     const v = this._s;
     if (!v) return;
+    v.sel = sel ? { q: sel.q, r: sel.r } : null;
+    drawMini(v);
     if (!sel) {
       v.ring.visible = false;
       v.marker.visible = false;
@@ -668,9 +712,64 @@ export const scene: SceneView = {
     v.renderer.dispose();
     v.renderer.domElement.remove();
     v.labels.remove();
+    v.miniWrap?.remove();
     this._s = null;
   },
 };
+
+/** The tiny canvas top-left: terrain + fog truth, roads, towns, your watching eyes. */
+function drawMini(v: NonNullable<SceneView['_s']>): void {
+  const c = v.mini;
+  if (!c) return;
+  const g = c.getContext('2d');
+  if (!g) return;
+  const s = v.state;
+  const fogOn = getSettings().fog;
+  const px = c.width / s.mapW;
+  const py = c.height / s.mapH;
+  for (const t of s.tiles) {
+    const idx = t.r * s.mapW + t.q;
+    const known = !fogOn || s.explored[idx];
+    if (!known) {
+      g.fillStyle = '#0a1119';
+    } else {
+      const seenNow = !fogOn || s.visible[idx];
+      g.fillStyle = '#' + new THREE.Color(TERRAIN_COLORS[t.terrain]).multiplyScalar(seenNow ? 1 : 0.6).getHexString();
+    }
+    g.fillRect(t.q * px, t.r * py, px + 0.5, py + 0.5);
+  }
+  g.fillStyle = '#8a6a42';
+  for (const rd of s.roads) {
+    for (const ti of rd.tiles) {
+      const idx = ti;
+      if (fogOn && !s.explored[idx]) continue;
+      g.fillRect((idx % s.mapW) * px + px * 0.3, Math.floor(idx / s.mapW) * py + py * 0.3, px * 0.4, py * 0.4);
+    }
+  }
+  for (const t of s.towns) {
+    const idx = t.r * s.mapW + t.q;
+    if (fogOn && t.owner !== s.player && !s.explored[idx]) continue;
+    g.fillStyle = '#' + new THREE.Color(OWNER_COLORS[t.owner]).getHexString();
+    g.fillRect(t.q * px - px * 0.2, t.r * py - py * 0.2, px * 1.4, py * 1.4);
+    if (t.owner === s.player) {
+      g.strokeStyle = '#f2ead8';
+      g.lineWidth = 1;
+      g.strokeRect(t.q * px - px * 0.2, t.r * py - py * 0.2, px * 1.4, py * 1.4);
+    }
+  }
+  g.fillStyle = '#f2ead8';
+  for (const u of s.units) {
+    if (u.owner !== s.player) continue;
+    const idx = u.r * s.mapW + u.q;
+    if (fogOn && !s.visible[idx]) continue;
+    g.fillRect(u.q * px + px * 0.32, u.r * py + py * 0.32, Math.max(1.5, px * 0.36), Math.max(1.5, py * 0.36));
+  }
+  if (v.sel) {
+    g.strokeStyle = '#d9a441';
+    g.lineWidth = 1.5;
+    g.strokeRect(v.sel.q * px - 1, v.sel.r * py - 1, px + 2, py + 2);
+  }
+}
 
 function easeOut(t: number): number {
   return 1 - (1 - t) * (1 - t);
