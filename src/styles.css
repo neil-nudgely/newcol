@@ -211,7 +211,7 @@ body {
 .imp-row.built .imp-name { color: var(--up); }
 .imp-row .btn { margin-left: auto; }
 .imp-row.locked { opacity: 0.72; }
-.imp-name { font-size: 13px; font-weight: 600; width: 100%; }
+.imp-name { font-size: 13px; font-weight: 600; }
 .imp-desc { font-size: 11px; }
 
 /* ---------- log ---------- */
@@ -557,3 +557,28 @@ kbd {
 .rep-row { font-size: 13px; padding: 6px 0; border-bottom: 1px solid rgba(42, 58, 82, 0.4); }
 .rep-kind { font-weight: 600; }
 .rep-row .btn { justify-self: end; }
+
+/* ---------- icon top bar ---------- */
+.btn-ico {
+  position: relative;
+  min-width: 36px; padding: 7px 9px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  font-size: 15px;
+}
+.btn-ico.btn-active {
+  border-color: var(--gold); color: var(--gold);
+  background: rgba(217, 164, 65, 0.12);
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.ico-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold); box-shadow: 0 0 6px rgba(217, 164, 65, 0.8);
+  flex: 0 0 auto;
+}
+.info {
+  color: var(--gold-dark); cursor: help;
+  border-bottom: 1px dotted var(--gold-dark); font-size: 11px;
+}

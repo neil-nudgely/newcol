@@ -77,6 +77,14 @@ All patterns adapted *structurally* — names, wording and chrome stay Newcol's 
 5. **Intro HUD** ✓ — buttons behind the crown-choice card are dimmed and inert until Begin
    (`#hud.intro-off`).
 
+6. **Icon top bar + text diet** ✓ — Learning/Diplomacy/Market/Units/Menu are compact icon
+   buttons (active screen lights gold; Units gets a gold chip while men still have moves);
+   End Turn keeps its label as the one primary CTA. Every learned counter lives in a tooltip
+   (`title`), and the long tutorial paragraphs in the town/Learning/Market/Diplo panels became
+   dotted-underline **ⓘ tooltips**; the Build tab is now a clean name → cost list. The
+   full-screen `How to play` panel remains the single place that spells things out in prose.
+   `after-11-icons-build.png`.
+
 Bonus from the FreeCol deep-verification (see original-mechanics.md "Deep verification"):
 the war now ends the FreeCol way — **break all five expeditions and the King makes peace
 early** instead of waiting out the 48-season ledger ("The King Makes His Peace" victory).

@@ -72,13 +72,13 @@ const TEMPLATE = `
       <button id="btn-causes" class="btn btn-danger" aria-haspopup="true" title="The three causes of this colony">⚑ <span id="causes-badge"></span></button>
       <div id="causes-menu" class="causes-menu hidden" role="menu"></div>
     </span>
-    <button id="btn-research" class="btn btn-ghost" title="Learning and Founders — key: R">Research</button>
-    <button id="btn-diplo" class="btn btn-ghost" title="The nations of the land and the rival crowns — key: D">Diplomacy</button>
-    <button id="btn-market" class="btn btn-ghost" title="Europe's markets: what goods fetch now, and what Europe remembers you dumping — key: W">Market</button>
-    <button id="btn-units" class="btn btn-ghost" title="Your people under arms and your ships at sea — key: U">Units</button>
+    <button id="btn-research" class="btn btn-ico" aria-label="Learning" title="Learning and Founders — key: R">✦</button>
+    <button id="btn-diplo" class="btn btn-ico" aria-label="Diplomacy" title="The nations of the land and the rival crowns — key: D">🤝</button>
+    <button id="btn-market" class="btn btn-ico" aria-label="Europe market" title="Europe's market — prices, and what Europe remembers of your dumping — key: W">⚖</button>
+    <button id="btn-units" class="btn btn-ico" aria-label="Units and ships" title="Your people under arms and your ships at sea — key: U">🎖<span id="units-dot" class="ico-dot hidden"></span></button>
     <span class="hud-sep" aria-hidden="true"></span>
     <span id="sys-wrap" class="causes-wrap">
-      <button id="btn-menu" class="btn btn-ghost" aria-haspopup="true" aria-label="Colony menu" title="Colony menu — key: M">☰</button>
+      <button id="btn-menu" class="btn btn-ico" aria-haspopup="true" aria-label="Colony menu" title="Colony menu — save, help, settings, new game · key: M">☰</button>
       <div id="sys-menu" class="sys-menu hidden" role="menu">
         <button id="btn-save" class="sys-item" role="menuitem" title="Save this colony to this browser">💾 Save colony <kbd>S</kbd></button>
         <button id="btn-load" class="sys-item hidden" role="menuitem" title="Return to the last save">⟳ Load colony <kbd>L</kbd></button>
@@ -98,7 +98,7 @@ const TEMPLATE = `
         </div>
       </div>
     </span>
-    <button id="btn-endturn" class="btn btn-primary" title="Pass the season — key: E">End Turn ▸</button>
+    <button id="btn-endturn" class="btn btn-primary" title="Pass the season — key: E">⏭ End Turn</button>
   </div>
 </div>
 <div id="context" class="hidden">
@@ -353,7 +353,10 @@ export const ui = {
     ].filter((c) => c.show);
     const ready = causes.filter((c) => c.ready).length;
     this.$('#causes-wrap').classList.toggle('hidden', causes.length === 0);
-    this.$('#causes-badge').textContent = ready > 0 ? `${ready} ready` : 'Causes';
+    this.$('#causes-badge').textContent = ready > 0 ? String(ready) : '';
+    this.$('#btn-causes').title = ready > 0
+      ? `⚑ ${ready} cause${ready > 1 ? 's are' : ' is'} ready to declare`
+      : '⚑ The causes of this colony — none ready yet';
     const menu = this.$('#causes-menu');
     menu.innerHTML = causes.map((c) => `
       <button class="cause-row" data-cause="${c.kind}" ${c.ready ? '' : 'disabled'}>
@@ -410,7 +413,20 @@ export const ui = {
     this.$('#stat-money').innerHTML =
       `£${Math.round(s.treasury[s.player])} <span class="dim">(+${income})</span>` +
       (atSea.length > 0 ? ` <span class="dim" title="${atSea.length} ship${atSea.length > 1 ? 's' : ''} at sea">· ⛵${atSea.length} £${Math.round(pending)} due</span>` : '');
-    (this.$('#btn-research') as HTMLButtonElement).innerHTML = `✦${Math.floor(s.insight[s.player] ?? 0)} <span class=\"dim\">· Learning ${(s.researched[s.player] ?? []).length + (s.founders[s.player] ?? []).length}/${TECHS.length + FOUNDERS.length}</span>`;
+    const learnN = (s.researched[s.player] ?? []).length + (s.founders[s.player] ?? []).length;
+    const learnMax = TECHS.length + FOUNDERS.length;
+    (this.$('#btn-research') as HTMLButtonElement).innerHTML =
+      `✦${Math.floor(s.insight[s.player] ?? 0)}<span class="sr-only"> · Learning ${learnN}/${learnMax}</span>`;
+    this.$('#btn-research').title = `Learning & Founders — ✦${Math.floor(s.insight[s.player] ?? 0)} at hand · ${learnN}/${learnMax} mastered — key: R`;
+    // Units still itching to move: a small chip so the bar nags without text.
+    const restless = s.units.filter((u) => u.owner === s.player && u.moveLeft > 0).length;
+    this.$('#units-dot').classList.toggle('hidden', restless === 0);
+    this.$('#btn-units').title = `Your people & ships — ${restless} with moves left — key: U`;
+    // Which screen is open: light the icon that owns it.
+    this.$('#btn-research').classList.toggle('btn-active', this.researchOpen);
+    this.$('#btn-diplo').classList.toggle('btn-active', this.diploOpen);
+    this.$('#btn-market').classList.toggle('btn-active', this.marketOpen);
+    this.$('#btn-units').classList.toggle('btn-active', this.unitsOpen);
     (this.$('#stat-settlers') as HTMLElement).innerHTML =
       `⚑ ${settlers}${arms > 0 ? ` · ⚔ ${arms}` : ''}${frigates > 0 ? ` · ⛵ ${frigates} frigate${frigates > 1 ? 's' : ''}` : ''}`;
     const loy = avgLoyalty(s);
@@ -629,7 +645,7 @@ export const ui = {
     );
     const bombTargets = s.towns.filter((t) => t.owner !== u.owner && hexDist(t.q, t.r, u.q, u.r) <= 2);
     const frigateSection = u.owner === s.player ? `
-      <div class="ctx-dim">A warship, not a cargo vessel — she carries no goods. Her jobs: <b>shadow</b> your docks (full value, safe from interception) and <b>bombard</b> enemy ports. To export, open a <b>dock town</b> and use its <i>Send Ship</i>.</div>
+      <div class="ctx-dim">Warship — carries no goods. <span class="info" title="Her jobs: shadow your docks (their cargo sails at full value, safe from interception) and bombard enemy ports within 2 tiles. She moves 4 water tiles a turn and cannot run aground. To export, use a dock town's Send Ship.">ⓘ</span></div>
       ${!onWater
         ? `<div class="ctx-warn">She is still on the quay at ${town ? town.name : 'the shore'} — click a highlighted water tile to put to sea. Click the quay again to bring her home.</div>`
         : ''}
@@ -665,9 +681,9 @@ export const ui = {
            </div>`
         : ''}
       ${u.owner === s.player && u.moveLeft > 0
-        ? `<div class="ctx-hint">${isFrigate
-            ? 'Click a highlighted tile to sail there — the frigate moves 4 tiles of water a turn and cannot run aground.'
-            : `Click a highlighted tile to march there — 1 tile costs 1 move, hills cost 2, up to ${u.moveLeft} this turn.${stack.length > 1 ? ' Click this tile again to switch to the next man here.' : ''}`}</div>`
+        ? `<div class="ctx-hint" title="${isFrigate
+            ? 'The frigate moves 4 water tiles a turn and cannot run aground.'
+            : `1 tile costs 1 move; hills cost 2; ${u.moveLeft} move${u.moveLeft > 1 ? 's' : ''} left this turn.`}${stack.length > 1 ? (isFrigate ? ' ' : '') + 'Click this tile again to switch to the next man here.' : ''}">${isFrigate ? 'Click a lit tile to sail.' : `Click a lit tile to march (${u.moveLeft} move${u.moveLeft > 1 ? 's' : ''}).`}${stack.length > 1 ? ' Click again to switch men.' : ''}</div>`
         : u.owner === s.player && u.moveLeft === 0
           ? `<div class="ctx-hint">Holding position — end the turn to rest.</div>`
           : ''}
@@ -719,8 +735,7 @@ export const ui = {
         const sold = t.seasonGross ?? 0;
         const overQuota = gross > quota - sold;
         tradeSection = `
-        <div class="ctx-sub">Load a ship for Europe</div>
-        <div class="ctx-dim">A sloop carries ${SHIP_CARGO_CAP} goods. The voyage takes 1 turn; the Crown takes ${Math.round(crownDutyFor(s.player) * 100)}% on arrival. The market remembers: Europe buys only so much a year — glut it and prices stay down. A dock loads one ship per turn.</div>
+        <div class="ctx-sub">Load a ship for Europe <span class="info" title="A sloop carries ${SHIP_CARGO_CAP} goods; the voyage takes 1 turn; the Crown takes ${Math.round(crownDutyFor(s.player) * 100)}% on arrival. Europe buys only so much a year — glut it and prices stay down. A dock loads one ship per turn. See Market (W) for the prices.">ⓘ</span></div>
         <div class="ctx-dim">This town's season: £${sold} of £${quota} landed${custom ? ' (Custom House)' : ' — a Custom House would lift the quota'}.</div>
         <button id="btn-send" class="btn btn-primary" ${loaded <= 0 || t.shippedThisTurn || overQuota ? 'disabled' : ''}>
           ${t.shippedThisTurn
@@ -733,12 +748,12 @@ export const ui = {
         const port = nearestOwnDock(s, t);
         const laneToPort = !!port && hasRoad(s, t.id, port.id);
         const toll = laneToPort ? 0 : Math.max(1, Math.round(gross * wagonTollPct(s, s.player)));
-        tradeSection = port
-          ? `
-        <div class="ctx-sub">Load a wagon train for ${port.name}</div>
-        <div class="ctx-dim">This town is inland. Carts haul ${SHIP_CARGO_CAP} goods to your nearest port, which ships them on. ${laneToPort
-          ? `Your own road runs to ${port.name} — <b>no toll</b>.`
-          : `A ${Math.round(wagonTollPct(s, s.player) * 100)}% toll (£${toll}) is paid on every load; a road to the port would end it.`} One convoy per turn.</div>
+         tradeSection = port
+           ? `
+        <div class="ctx-sub">Load a wagon train for ${port.name} <span class="info" title="This town is inland: carts haul ${SHIP_CARGO_CAP} goods to your nearest port, which ships them on. One convoy per turn.">ⓘ</span></div>
+        <div class="ctx-dim">${laneToPort
+          ? `Your road runs to ${port.name} — <b>no toll</b>.`
+          : `£${toll} toll (${Math.round(wagonTollPct(s, s.player) * 100)}%) on this load — a road would end it.`}</div>
         <button id="btn-send" class="btn btn-primary" ${loaded <= 0 || t.shippedThisTurn ? 'disabled' : ''}>
           ${t.shippedThisTurn
             ? `The wagons rest until next turn (${loaded}/${SHIP_CARGO_CAP} still loaded)`
@@ -759,8 +774,7 @@ export const ui = {
         <div class="ctx-dim">Your ports stand sealed to the mother country by your own answer to the duty. £300 of arrears and a humble letter reopens them.</div>
         <button data-resume class="btn btn-small" ${s.treasury[s.player] < 300 ? 'disabled' : ''}>Resume trade (£300)</button>`
         : `
-        <div class="ctx-sub">Buy in Europe</div>
-        <div class="ctx-dim">Kettles and gun benches the colony cannot yet make. Goods ride home on the returning ship.</div>
+        <div class="ctx-sub">Buy in Europe <span class="info" title="Kettles and gun benches the colony cannot yet make. Goods ride home on the returning ship. Prices carry Europe's sell spread — see Market (W).">ⓘ</span></div>
         <div class="train-row">${imports.map((g) => {
           const name = GOODS.find((x) => x.id === g)!.name;
           const price = Math.round(5 * mBuy(s, s.player, g));
@@ -833,18 +847,17 @@ export const ui = {
       const locked = eraReq > s.era;
       const unlockYear = eraReq === 2 ? ERA_II_YEAR : ERA_III_YEAR;
       const cost = imp === 'fort' ? fortCost(s, s.player) : def.cost;
-      return `<div class="imp-row ${built ? 'built' : ''} ${locked ? 'locked' : ''}">
-        <div class="imp-name">${def.name}${built ? ' ✓' : isBuilding ? ' — building' : locked ? ' — not yet' : ''}</div>
-        <div class="ctx-dim imp-desc">${def.desc}</div>
-        ${built ? '' : locked
-          ? `<div class="ctx-dim">Unlocks in ${ERA_NAMES[eraReq]} (${unlockYear}).${imp === 'artillery' ? ' Master Fine Gunpowder to raise it sooner.' : ''}</div>`
-          : isBuilding
-            ? `<div class="ctx-dim">${t.construction!.turnsLeft} turn${t.construction!.turnsLeft > 1 ? 's' : ''} to go${t.fed ? '' : ' — halted, the town is hungry'}</div>`
-            : isEng
-              ? (imp === 'dock' && !waterfront
-                ? `<div class="ctx-warn">Upcountry — a dock needs the sea or a river at the town's edge. Build a Wagon Depot to ship by land.</div>`
-                : `<button data-build="${imp}" class="btn btn-small" ${s.treasury[s.player] < cost || t.construction || newSettlement ? 'disabled' : ''}>Build £${cost} · ${def.turns} turn${def.turns > 1 ? 's' : ''}</button>`)
-              : ''}
+      const tip = locked
+        ? `${def.desc} Unlocks in ${ERA_NAMES[eraReq]} (${unlockYear}).${imp === 'artillery' ? ' Master Fine Gunpowder to raise it sooner.' : ''}`
+        : def.desc;
+      return `<div class="imp-row ${built ? 'built' : ''} ${locked ? 'locked' : ''}" title="${tip}">
+        <span class="imp-name">${def.name}${built ? ' ✓' : isBuilding ? ' — building' : locked ? ' — not yet' : ''}</span>
+        ${!isBuilding || locked || built ? '' : `<span class="ctx-dim">${t.construction!.turnsLeft} turn${t.construction!.turnsLeft > 1 ? 's' : ''}${t.fed ? ' to go' : ' to go — halted, hungry'}</span>`}
+        ${built || locked ? '' : isEng
+          ? (imp === 'dock' && !waterfront
+            ? `<span class="ctx-warn">needs the sea or a river — else a Wagon Depot</span>`
+            : `<button data-build="${imp}" class="btn btn-small" ${s.treasury[s.player] < cost || t.construction || newSettlement ? 'disabled' : ''}>Build £${cost} · ${def.turns} season${def.turns > 1 ? 's' : ''}</button>`)
+          : ''}
       </div>`;
     }).join('');
     const overview = `
@@ -883,8 +896,7 @@ export const ui = {
       })()}
       ${isEng ? '' : `<div class="ctx-sub">Stores</div>${stockRows}`}
     `;
-    const stockBlock = `<div class="ctx-sub">Stores</div>
-      <div class="ctx-dim" style="margin-bottom:6px">What the town holds; a storehouse keeps ${STORAGE_CAP} of each good before it spoils.</div>
+    const stockBlock = `<div class="ctx-sub">Stores <span class="info" title="What the town holds; a storehouse keeps ${STORAGE_CAP} of each good before it spoils. Price shown is your market's sell price — see Market (W). Use the steppers to load ship or wagons.">ⓘ</span></div>
       ${stockRows}${workshopSection}`;
     const buildBlock = `<div class="ctx-sub">Improvements</div>${impRows}${roadSection}`;
     if (!isEng) {
@@ -1064,10 +1076,9 @@ export const ui = {
       const affordable = pool >= tech.cost;
       const state = done ? 'done' : locked ? 'locked' : affordable ? 'ready' : 'poor';
       return `
-        <div class="tech-row tech-${state}">
+        <div class="tech-row tech-${state}" title="${tech.desc}">
           <div class="tech-main">
             <div class="tech-name">${tech.name}${done ? ' ✓' : ''}</div>
-            <div class="tech-desc">${tech.desc}</div>
           </div>
           <div class="tech-side">
             ${done ? '<span class="tech-tag">Mastered</span>'
@@ -1083,10 +1094,9 @@ export const ui = {
       const afford = pool >= f.cost;
       const state = done ? 'done' : locked ? 'locked' : afford ? 'ready' : 'poor';
       return `
-        <div class="tech-row tech-${state}">
+        <div class="tech-row tech-${state}" title="${f.desc}">
           <div class="tech-main">
             <div class="tech-name">${f.name}${done ? ' ✓' : ''}</div>
-            <div class="tech-desc">${f.desc}</div>
           </div>
           <div class="tech-side">
             ${done ? '<span class="tech-tag">In the colony</span>'
@@ -1100,17 +1110,11 @@ export const ui = {
       ${this.modalHead('The Learning', 'research')}
       <div class="ctx-dim" style="margin-top:10px">Insight at hand: <b style="color:var(--gold)">✦${Math.floor(pool)}</b> — it gathers each season from fed towns, more from Meeting Houses and Mills.</div>
       <div class="ctx-tabs">
-        <button data-rtab="learning" class="ctx-tab${t === 'learning' ? ' active' : ''}">Learning (${mine.length}/${TECHS.length})</button>
-        <button data-rtab="founders" class="ctx-tab${t === 'founders' ? ' active' : ''}">Founders (${(s.founders[s.player] ?? []).length}/${FOUNDERS.length})</button>
+        <button data-rtab="learning" class="ctx-tab${t === 'learning' ? ' active' : ''}" title="Insight gathers where people read, worship and mill grain; a mastered craft stays with the whole colony.">Learning (${mine.length}/${TECHS.length})</button>
+        <button data-rtab="founders" class="ctx-tab${t === 'founders' ? ' active' : ''}" title="Word of a serious colony reaches Europe, and its ablest people answer. Each founder comes once and keeps his promise forever.">Founders (${(s.founders[s.player] ?? []).length}/${FOUNDERS.length})</button>
       </div>
-      <div class="tab-pane${t === 'learning' ? ' active' : ''}">
-        <p class="ev-body">Insight gathers where people read, worship, and mill grain. Master a craft here and the whole colony keeps it.</p>
-        <div class="tech-list">${rows}</div>
-      </div>
-      <div class="tab-pane${t === 'founders' ? ' active' : ''}">
-        <p class="ev-body">Word of a serious colony reaches Europe, and its ablest people answer. Each comes once and keeps his promise forever.</p>
-        <div class="tech-list">${fRows}</div>
-      </div>
+      <div class="tab-pane${t === 'learning' ? ' active' : ''}"><div class="tech-list">${rows}</div></div>
+      <div class="tab-pane${t === 'founders' ? ' active' : ''}"><div class="tech-list">${fRows}</div></div>
     `;
   },
 
@@ -1171,9 +1175,7 @@ export const ui = {
     const rivalNames = s.rivals.map((r) => EMPIRE_NAMES[r]).join(' and ');
     return `
       ${this.modalHead('Diplomacy — the peoples of this land', 'diplo')}
-      <p class="ev-body" style="margin-top:10px">They were here long before your ships. Trade and words buy time;
-      taking their land buys a grudge that outlives you. ${rivalNames} court${s.rivals.length === 1 ? 's' : ''} them too —
-      each marker is an empire's standing: ${legend}. Win a nation's heart to <b>50</b> and lead the field, and you may have an ally.</p>
+      <div class="ctx-dim" style="margin-top:8px">Trade and words buy time; taking land buys a grudge. Markers are each crown's standing: ${legend}. Reach <b>50</b> leading the field for an alliance. <span class="info" title="${rivalNames} court${s.rivals.length === 1 ? 's' : ''} these nations too — you are not the only flag on the water.">ⓘ</span></div>
       ${rows}
       ${unknownNote}
       <button data-diplo-close class="btn btn-primary">Close</button>`;
@@ -1200,10 +1202,14 @@ export const ui = {
     }).join('');
     return `
       ${this.modalHead(`Europe — your market, ${EMPIRE_NAMES[s.player]}`, 'market')}
-      <p class="ev-body" style="margin-top:10px">Prices move at most £1 a season. Every load you land stays in Europe's memory until the market digests it; leave a good alone and its price drifts back up. ${s.tradeSevered ? '<b class="down">Your ports are sealed — nothing lands until trade resumes.</b>' : ''}</p>
-      <div class="mkt-head"><span>Good</span><span>Sell</span><span class="dim">Market's memory</span><span></span><span>Buy</span></div>
+      <div class="ctx-dim" style="margin-top:8px">Prices move at most £1 a season. ${s.tradeSevered ? '<b class="down">Ports sealed — nothing lands until trade resumes.</b>' : ''}</div>
+      <div class="mkt-head">
+        <span>Good</span><span>Sell</span>
+        <span class="info" title="Europe's memory of your dumping: every load you land weighs the price down until the market digests it; an untouched good runs short and rises.">Market's memory ⓘ</span>
+        <span></span>
+        <span class="info" title="Europe sells you only these imports, at a spread over the sell price. Loading and selling happen in a town's Trade tab.">Buy ⓘ</span>
+      </div>
       <div class="mkt-list">${rows}</div>
-      <p class="ctx-dim" style="margin-top:10px">Buy column: the only goods Europe sells you — trade goods, tools, muskets — at a spread over the sell price. Loading and selling happen at your towns' Trade tab.</p>
       <button data-market-close class="btn btn-primary" style="margin-top:12px">Close</button>
     `;
   },
@@ -1240,7 +1246,6 @@ export const ui = {
       <div class="rep-head"><span>Unit</span><span>Where / state</span><span></span></div>
       ${rows}
       ${atSea ? `<div class="ctx-sub" style="margin-top:14px">Ships at sea</div>${atSea}` : ''}
-      <p class="ctx-dim" style="margin-top:10px">Select jumps the camera to the unit and picks it up. Frigates at anchor read as "in harbour" — put them to sea to shadow your docks.</p>
       <button data-units-close class="btn btn-primary" style="margin-top:12px">Close</button>
     `;
   },
