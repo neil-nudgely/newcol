@@ -1,4 +1,4 @@
-# Newcol
+# Breakaway
 
 > A browser remake of Sid Meier's Colonization (1994): a deterministic, seeded colony sim
 > in TypeScript + Vite + Three.js. No backend, no login, no tracking.

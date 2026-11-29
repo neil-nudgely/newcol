@@ -1,4 +1,4 @@
-# NEWCOL — a Colonization remake
+# Breakaway — a Colonization remake
 
 A web remake of Sid Meier's *Colonization* (1994): settle a coastal chartered colony,
 trade with (and exploit) the nations already here, ship goods through a Europe market

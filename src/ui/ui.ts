@@ -60,7 +60,7 @@ interface Callbacks {
 const TEMPLATE = `
 <div id="hud">
   <div class="hud-left">
-    <span class="brand">NEWCOL <span id="brand-empire" class="brand-empire"></span></span>
+    <span class="brand">BREAKAWAY <span id="brand-empire" class="brand-empire"></span></span>
     <span class="hud-stat" id="stat-year" data-era=""></span>
     <span class="hud-stat" id="stat-money"></span>
     <span class="hud-stat" id="stat-settlers"></span>
@@ -267,7 +267,7 @@ export const ui = {
         <div class="empire-trait">${EMPIRE_TRAITS[e]}</div>
       </div>`).join('');
     this.$('#intro-card').innerHTML = `
-      <h1 class="intro-title">NEWCOL</h1>
+      <h1 class="intro-title">BREAKAWAY</h1>
       <h2 class="intro-sub">Choose your crown, ${s.year}</h2>
       <p class="intro-body">
         The powers of Europe send ships across the water, each with its own charter, its own
